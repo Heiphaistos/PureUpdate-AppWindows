@@ -79,9 +79,19 @@ public sealed class ScoopManager : CliProviderBase, IUpdateProvider, ISelfManage
         Logger.Info("[Scoop] Auto-installation...");
         try
         {
-            // -RunAsAdmin requis quand PureUpdate tourne en administrateur
-            var script = "Set-ExecutionPolicy RemoteSigned -Scope CurrentUser -Force; " +
-                         "iex \"& {$(irm get.scoop.sh)} -RunAsAdmin\"";
+            // -RunAsAdmin requis quand PureUpdate tourne en administrateur. Plus d'iex : script enregistré dans un dossier
+            // réservé aux administrateurs (non remplaçable par un programme de l'utilisateur), exécuté, puis supprimé.
+            // (Aucun guillemet double : le script passe dans -Command "...".)
+            var script = "$ErrorActionPreference='Stop'; " +
+                         "Set-ExecutionPolicy RemoteSigned -Scope CurrentUser -Force; " +
+                         "$d = Join-Path $env:ProgramData ('PureUpdate-scoop-' + [guid]::NewGuid().ToString('N')); " +
+                         "New-Item -ItemType Directory -Path $d | Out-Null; " +
+                         "$acl = New-Object System.Security.AccessControl.DirectorySecurity; $acl.SetAccessRuleProtection($true, $false); " +
+                         "foreach ($sid in 'S-1-5-18','S-1-5-32-544') { $acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule((New-Object System.Security.Principal.SecurityIdentifier($sid)), 'FullControl', 'ContainerInherit,ObjectInherit', 'None', 'Allow'))) }; " +
+                         "Set-Acl -LiteralPath $d -AclObject $acl; " +
+                         "$f = Join-Path $d 'install-scoop.ps1'; " +
+                         "try { Invoke-RestMethod -Uri 'https://get.scoop.sh' -OutFile $f; & $f -RunAsAdmin } " +
+                         "finally { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue }";
             var output = await RunAsync("powershell.exe",
                 $"-NoProfile -NonInteractive -Command \"{script}\"", progress, ct);
 
