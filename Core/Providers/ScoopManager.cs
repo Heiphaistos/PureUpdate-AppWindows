@@ -84,7 +84,7 @@ public sealed class ScoopManager : CliProviderBase, IUpdateProvider, ISelfManage
             // (Aucun guillemet double : le script passe dans -Command "...".)
             var script = "$ErrorActionPreference='Stop'; " +
                          "Set-ExecutionPolicy RemoteSigned -Scope CurrentUser -Force -ErrorAction SilentlyContinue; " + // bloqué par GPO : pas fatal
-                         "Set-ExecutionPolicy Bypass -Scope Process -Force; " +
+                         "Set-ExecutionPolicy Bypass -Scope Process -Force -ErrorAction SilentlyContinue; " +
                          "$d = Join-Path $env:ProgramData ('PureUpdate-scoop-' + [guid]::NewGuid().ToString('N')); " +
                          "$acl = New-Object System.Security.AccessControl.DirectorySecurity; $acl.SetAccessRuleProtection($true, $false); " +
                          "foreach ($sid in 'S-1-5-18','S-1-5-32-544') { $acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule((New-Object System.Security.Principal.SecurityIdentifier($sid)), 'FullControl', 'ContainerInherit,ObjectInherit', 'None', 'Allow'))) }; " +
