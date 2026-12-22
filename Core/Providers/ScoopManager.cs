@@ -83,14 +83,13 @@ public sealed class ScoopManager : CliProviderBase, IUpdateProvider, ISelfManage
             // réservé aux administrateurs (non remplaçable par un programme de l'utilisateur), exécuté, puis supprimé.
             // (Aucun guillemet double : le script passe dans -Command "...".)
             var script = "$ErrorActionPreference='Stop'; " +
-                         "Set-ExecutionPolicy RemoteSigned -Scope CurrentUser -Force; " +
+                         "Set-ExecutionPolicy RemoteSigned -Scope CurrentUser -Force -ErrorAction SilentlyContinue; " + // bloqué par GPO : pas fatal
+                         "Set-ExecutionPolicy Bypass -Scope Process -Force; " +
                          "$d = Join-Path $env:ProgramData ('PureUpdate-scoop-' + [guid]::NewGuid().ToString('N')); " +
-                         "New-Item -ItemType Directory -Path $d | Out-Null; " +
                          "$acl = New-Object System.Security.AccessControl.DirectorySecurity; $acl.SetAccessRuleProtection($true, $false); " +
                          "foreach ($sid in 'S-1-5-18','S-1-5-32-544') { $acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule((New-Object System.Security.Principal.SecurityIdentifier($sid)), 'FullControl', 'ContainerInherit,ObjectInherit', 'None', 'Allow'))) }; " +
-                         "Set-Acl -LiteralPath $d -AclObject $acl; " +
                          "$f = Join-Path $d 'install-scoop.ps1'; " +
-                         "try { Invoke-RestMethod -Uri 'https://get.scoop.sh' -OutFile $f; & $f -RunAsAdmin } " +
+                         "try { [void][System.IO.Directory]::CreateDirectory($d, $acl); Invoke-RestMethod -Uri 'https://get.scoop.sh' -OutFile $f; & $f -RunAsAdmin } " +
                          "finally { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue }";
             var output = await RunAsync("powershell.exe",
                 $"-NoProfile -NonInteractive -Command \"{script}\"", progress, ct);
