@@ -96,9 +96,24 @@ public sealed class ChocoManager : CliProviderBase, IUpdateProvider, ISelfManage
         Logger.Info("[Chocolatey] Auto-installation...");
         try
         {
-            var script = "Set-ExecutionPolicy Bypass -Scope Process -Force; " +
+            // Plus de `iex` d'un script téléchargé : enregistré dans un dossier réservé aux administrateurs,
+            // signature Authenticode « Chocolatey Software, Inc » vérifiée, puis exécuté. (Aucun guillemet double :
+            // le script passe dans -Command "...".)
+            var script = "$ErrorActionPreference='Stop'; " +
+                         "Set-ExecutionPolicy Bypass -Scope Process -Force; " +
                          "[System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072; " +
-                         "iex ((New-Object System.Net.WebClient).DownloadString('https://community.chocolatey.org/install.ps1'))";
+                         "$d = Join-Path $env:ProgramData ('PureUpdate-choco-' + [guid]::NewGuid().ToString('N')); " +
+                         "New-Item -ItemType Directory -Path $d | Out-Null; " +
+                         "$acl = New-Object System.Security.AccessControl.DirectorySecurity; $acl.SetAccessRuleProtection($true, $false); " +
+                         "foreach ($sid in 'S-1-5-18','S-1-5-32-544') { $acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule((New-Object System.Security.Principal.SecurityIdentifier($sid)), 'FullControl', 'ContainerInherit,ObjectInherit', 'None', 'Allow'))) }; " +
+                         "Set-Acl -LiteralPath $d -AclObject $acl; " +
+                         "$f = Join-Path $d 'install.ps1'; " +
+                         "try { " +
+                         "Invoke-WebRequest -UseBasicParsing 'https://community.chocolatey.org/install.ps1' -OutFile $f; " +
+                         "$sig = Get-AuthenticodeSignature -LiteralPath $f; " +
+                         "if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Chocolatey Software, Inc') { throw 'Signature du script Chocolatey invalide : installation refusee' }; " +
+                         "& $f " +
+                         "} finally { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue }";
 
             var output = await RunAsync("powershell.exe",
                 $"-NoProfile -NonInteractive -Command \"{script}\"", progress, ct);
