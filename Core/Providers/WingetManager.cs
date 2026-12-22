@@ -107,7 +107,7 @@ public sealed class WingetManager : CliProviderBase, IUpdateProvider, ISelfManag
                     if (!resolved.Equals(id, StringComparison.OrdinalIgnoreCase))
                     {
                         Logger.Warn($"[Winget] {item.Title}: ID '{id}' introuvable, retry avec '{resolved}'");
-                        id = resolved;
+                        id = SafeArgs.PackageId(resolved); // vient de la sortie winget : revalidé
                         (output, exitCode) = await RunWithCodeAsync("winget",
                             $"upgrade --id \"{id}\" --silent --include-unknown --accept-package-agreements --accept-source-agreements --disable-interactivity",
                             progress, ct, ItemTimeout);
@@ -288,6 +288,7 @@ public sealed class WingetManager : CliProviderBase, IUpdateProvider, ISelfManag
     {
         var prefix = truncatedId.TrimEnd('…', '.', ' ').Trim();
         if (prefix.Length < 3) return truncatedId;
+        SafeArgs.PackageId(prefix); // interpolé dans un powershell -Command élevé
         try
         {
             var output = await RunWideAsync(

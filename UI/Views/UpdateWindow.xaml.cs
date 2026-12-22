@@ -55,7 +55,7 @@ public partial class UpdateWindow : Window
                 return;
             }
             StatusText.Text = "Vérification réussie. Installation en cours…";
-            AppUpdater.LaunchInstaller(path);
+            AppUpdater.LaunchInstaller(path, _info);
             App.ForceExit = true; // sinon « fermer dans la barre système » masque la fenêtre au lieu de quitter
             Application.Current.Shutdown();
         }
